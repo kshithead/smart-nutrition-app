@@ -1,0 +1,14 @@
+{
+  "rice": {"cal": 200, "protein": 4, "carbs": 45, "fat": 0.4, "tags":["vegan"]},
+  "chicken_breast": {"cal": 165, "protein": 31, "carbs": 0, "fat": 3.6, "tags":["gluten-free"]},
+  "egg": {"cal": 78, "protein": 6, "carbs": 0.6, "fat": 5, "tags":["vegetarian","gluten-free"]},
+  "broccoli": {"cal": 55, "protein": 3.7, "carbs": 11.2, "fat": 0.6, "tags":["vegan","gluten-free"]},
+  "banana": {"cal": 89, "protein": 1.1, "carbs": 23, "fat": 0.3, "tags":["vegan"]},
+  "paneer": {"cal": 265, "protein": 18, "carbs": 6, "fat": 20, "tags":["vegetarian"]},
+  "dal": {"cal": 116, "protein": 9, "carbs": 20, "fat": 0.4, "tags":["vegan","gluten-free"]},
+  "oats": {"cal": 389, "protein": 17, "carbs": 66, "fat": 7, "tags":["vegan"]},
+  "almonds": {"cal": 575, "protein": 21, "carbs": 22, "fat": 49, "tags":["vegan"]},
+  "salmon": {"cal": 208, "protein": 20, "carbs": 0, "fat": 13, "tags":["gluten-free"]},
+  "potato": {"cal": 77, "protein": 2, "carbs": 17, "fat": 0.1, "tags":["vegan"]},
+  "spinach": {"cal": 23, "protein": 2.9, "carbs": 3.6, "fat": 0.4, "tags":["vegan"]}
+}

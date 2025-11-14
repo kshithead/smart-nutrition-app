@@ -1,0 +1,214 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>smart nutrition assistant</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+      body{background:#f4f7fb;font-family:system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial}
+      .card{margin-top:18px;border-radius:12px;box-shadow:0 6px 18px rgba(20,30,60,0.06)}
+      .mic-btn{cursor:pointer}
+      .meal-item{padding:10px;border-radius:8px;background:#fff;margin-bottom:8px}
+      .preview-img{max-width:120px;border-radius:8px}
+      .small-muted{font-size:0.85rem;color:#666}
+    </style>
+  </head>
+  <body class="container py-4">
+    <div class="d-flex align-items-center mb-3">
+      <h2 class="me-3">🍽️ smart nutrition assistant</h2>
+      <div class="small-muted">demo • watsonx integrated • voice • image • feedback</div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-md-5">
+        <div class="card p-3">
+          <form id="planForm" enctype="multipart/form-data">
+            <div class="mb-2">
+              <label class="form-label">goal</label>
+              <div class="input-group">
+                <input id="goals" name="goals" class="form-control" value="maintain" autocomplete="off">
+                <button id="mic" class="btn btn-outline-secondary mic-btn" type="button" title="voice input">🎤</button>
+              </div>
+            </div>
+
+            <div class="mb-2">
+              <label class="form-label">allergies / preferences</label>
+              <input name="prefs" class="form-control" placeholder="e.g., vegetarian, no nuts">
+            </div>
+
+            <div class="mb-2">
+              <label class="form-label">medical conditions (optional)</label>
+              <input name="medical" class="form-control" placeholder="e.g., diabetes, hypertension">
+            </div>
+
+            <div class="mb-2">
+              <label class="form-label">cuisine preference</label>
+              <input name="cuisine" class="form-control" placeholder="e.g., indian, continental">
+            </div>
+
+            <div class="mb-2">
+              <label class="form-label">calorie target (optional)</label>
+              <input name="cal" class="form-control" placeholder="e.g., 2000">
+            </div>
+
+            <div class="mb-2">
+              <label class="form-label">upload food photo (optional)</label>
+              <input id="photo" name="photo" type="file" accept="image/*" class="form-control">
+              <div id="preview" class="mt-2"></div>
+            </div>
+
+            <div class="d-flex gap-2">
+              <button class="btn btn-primary" id="generateBtn">generate plan</button>
+              <button type="button" class="btn btn-outline-secondary" id="clearBtn">clear</button>
+            </div>
+
+            <div class="mt-2 small-muted">note: voice uses your browser's Web Speech API. image analysis placeholder — saved file will be used for vision integration.</div>
+          </form>
+        </div>
+      </div>
+
+      <div class="col-md-7">
+        <div class="card p-3">
+          <div id="resultArea">
+            <div id="summary" class="mb-3 small-muted">no plan yet — fill the form and click generate</div>
+            <div id="mealsList"></div>
+
+            <div class="row mt-3">
+              <div class="col-md-6">
+                <div class="card p-2">
+                  <h6 class="mb-2">daily macros</h6>
+                  <canvas id="macroChart" style="max-height:220px"></canvas>
+                  <div id="totals" class="small-muted mt-2"></div>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="card p-2">
+                  <h6 class="mb-2">feedback</h6>
+                  <div class="d-flex gap-2">
+                    <button id="thumbUp" class="btn btn-success">👍 like</button>
+                    <button id="thumbDown" class="btn btn-danger">👎 dislike</button>
+                  </div>
+                  <div id="feedbackMsg" class="mt-2 small-muted"></div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // voice input
+      const micBtn = document.getElementById('mic');
+      const goalsInput = document.getElementById('goals');
+      let recognition = null;
+      if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        recognition = new SR();
+        recognition.lang = 'en-IN';
+        recognition.onresult = (e) => {
+          const txt = e.results[0][0].transcript;
+          goalsInput.value = txt;
+        };
+      } else {
+        micBtn.disabled = true;
+      }
+      micBtn.onclick = () => { if (recognition) recognition.start(); }
+
+      // preview uploaded image
+      document.getElementById('photo').onchange = (e) => {
+        const file = e.target.files[0];
+        const preview = document.getElementById('preview');
+        preview.innerHTML = '';
+        if (!file) return;
+        const img = document.createElement('img');
+        img.className = 'preview-img';
+        img.src = URL.createObjectURL(file);
+        preview.appendChild(img);
+      }
+
+      // helper to render meals
+      function renderMeals(meals) {
+        const mealsList = document.getElementById('mealsList');
+        mealsList.innerHTML = '';
+        let totalCal = 0, totalP=0, totalC=0, totalF=0;
+        for (const m of meals) {
+          const div = document.createElement('div');
+          div.className = 'meal-item';
+          div.innerHTML = `<div class="d-flex justify-content-between"><strong>${m.name}</strong><span class="small-muted">${m.cal || ''} kcal</span></div>
+            <div class="small-muted">${(m.items||[]).join(', ')}</div>
+            <div class="mt-1"><em>${m.explain || ''}</em></div>
+            <div class="mt-1"><small>swap: ${m.swap || ''}</small></div>`;
+          mealsList.appendChild(div);
+          totalCal += Number(m.cal || 0);
+          totalP += Number(m.protein || 0);
+          totalC += Number(m.carbs || 0);
+          totalF += Number(m.fat || 0);
+        }
+        // update summary
+        document.getElementById('summary').textContent = `daily total ~ ${Math.round(totalCal)} kcal • protein ${Math.round(totalP)}g • carbs ${Math.round(totalC)}g • fat ${Math.round(totalF)}g`;
+        // update chart
+        updateChart([totalP, totalC, totalF]);
+        document.getElementById('totals').textContent = `calories: ${Math.round(totalCal)} kcal`;
+      }
+
+      // chart
+      let chart = null;
+      function updateChart(data) {
+        const ctx = document.getElementById('macroChart').getContext('2d');
+        if (chart) {
+          chart.data.datasets[0].data = data;
+          chart.update();
+          return;
+        }
+        chart = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels: ['protein','carbs','fat'],
+            datasets: [{ data: data, backgroundColor: ['#4caf50','#2196f3','#ff9800'] }]
+          },
+          options: { plugins: { legend: { position: 'bottom' } } }
+        });
+      }
+
+      // form submit
+      document.getElementById('planForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        document.getElementById('summary').textContent = 'generating plan...';
+        document.getElementById('mealsList').innerHTML = '';
+        const res = await fetch('/plan', { method:'POST', body: fd });
+        const data = await res.json();
+        // data must contain meals[] (fallback or watsonx parsed)
+        if (data.meals && Array.isArray(data.meals)) {
+          renderMeals(data.meals);
+        } else {
+          document.getElementById('summary').textContent = 'could not generate structured plan — using fallback';
+          if (data.meals) renderMeals(data.meals);
+        }
+      }
+
+      // clear
+      document.getElementById('clearBtn').onclick = () => {
+        document.getElementById('planForm').reset();
+        document.getElementById('preview').innerHTML = '';
+        document.getElementById('mealsList').innerHTML = '';
+        document.getElementById('summary').textContent = 'no plan yet — fill the form and click generate';
+        if (chart) { chart.data.datasets[0].data = [0,0,0]; chart.update(); }
+      }
+
+      // feedback
+      async function sendFeedback(ok) {
+        const data = { ok, timestamp: Date.now() };
+        const res = await fetch('/feedback', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data)});
+        const j = await res.json();
+        document.getElementById('feedbackMsg').textContent = j.status === 'ok' ? 'thanks — feedback saved' : 'could not save feedback';
+        setTimeout(()=>document.getElementById('feedbackMsg').textContent='',2000);
+      }
+      document.getElementById('thumbUp').onclick = () => sendFeedback(true);
+      document.getElementById('thumbDown').onclick = () => sendFeedback(false);
+    </script>
+  </body>
+</html>
